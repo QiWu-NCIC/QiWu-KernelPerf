@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from kernelperf.artifacts import safe_relative_path, source_tree
+from kernelperf.matrix_limits import csr_index_limit_error
 from kernelperf.benchmark import Benchmark, BenchmarkDriverError
 from kernelperf.models import (
     BenchmarkResult,
@@ -521,6 +522,9 @@ class SpmvBenchmark(Benchmark):
         matrix: MatrixCase,
         kernel: KernelArtifact,
     ) -> BenchmarkResult:
+        limit_error = csr_index_limit_error(matrix.rows, matrix.cols, matrix.nnz)
+        if limit_error:
+            raise BenchmarkDriverError(self.driver_id, "setup", limit_error)
         executable = self._executable(backend, kernel, operator)
         matrix_path = self._matrix_path(backend, matrix)
         driver_config = operator.metadata.get("driver_config", {})

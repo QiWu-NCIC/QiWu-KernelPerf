@@ -38,6 +38,23 @@ def test_dataset_completeness_is_scoped_to_shard(tmp_path):
     assert _dataset_is_complete(config, "dataset", 1, 2)
 
 
+def test_unsupported_int32_matrix_does_not_require_download(tmp_path):
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps([{
+        "matrix_id": "large", "name": "large", "rows": 2, "cols": 2,
+        "nnz": 2**31,
+    }]), encoding="utf-8")
+    datasets = tmp_path / "datasets.json"
+    datasets.write_text(json.dumps([{
+        "dataset_id": "dataset", "manifest": str(manifest),
+        "root": str(tmp_path), "path_template": "{root}/{name}.mtx",
+    }]), encoding="utf-8")
+    config = tmp_path / "service.json"
+    config.write_text(json.dumps({"datasets": str(datasets)}), encoding="utf-8")
+
+    assert _dataset_is_complete(config, "dataset")
+
+
 @pytest.mark.parametrize("dataset_complete", [False, True])
 def test_available_spmv_precedes_spmm(tmp_path, monkeypatch, dataset_complete):
     template = tmp_path / "template.json"

@@ -7,6 +7,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from kernelperf.matrix_limits import csr_index_limit_error
+
 
 def _replace(value, shard: int) -> object:
     if isinstance(value, str):
@@ -43,7 +47,9 @@ def _dataset_is_complete(config: Path, dataset_id: str, shard_index: int = 0,
     if shard_count > 1:
         manifest = manifest[shard_index::shard_count]
     template = str(spec.get("path_template", "{root}/{name}"))
-    return all(Path(template.format(root=spec["root"], dataset_id=dataset_id,
+    return all(csr_index_limit_error(int(item.get("rows", 0)), int(item.get("cols", 0)),
+                                    int(item.get("nnz", 0)))
+               or Path(template.format(root=spec["root"], dataset_id=dataset_id,
                                     matrix_id=item["matrix_id"], name=item["name"],
                                     group=item.get("group", ""))).is_file()
                for item in manifest)

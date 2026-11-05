@@ -57,6 +57,9 @@ FP64 registered in [`config/benchmarks.json`](config/benchmarks.json).
 
 `scripts/run_spmv_campaign.py` and `scripts/run_spmm_campaign.py` checkpoint
 each matrix in SQLite and export candidate CSVs after each configuration.
+Matrices whose declared dimensions or nonzero count exceed signed int32 CSR
+capacity receive an explicit setup failure before compilation or download;
+their failed records remain in the CSV exports.
 Run them from this directory on an allocated GPU worker, inside tmux or a
 scheduler job. Use `--shard-index` and `--shard-count` to partition the manifest
 across workers; each shard needs its own database and build directory.

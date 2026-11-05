@@ -36,20 +36,18 @@ const candidates = [];
 for (const entry of index.submissions) {
   if (entry.selection_role !== "candidate" || entry.rhs_columns === 1) continue;
   if (entry.dataset_id !== "suitesparse_all") continue;
-  const loaded = readEntryRows(entry);
-  if (loaded.rows[0].ranking_scope !== "main") continue;
-  candidates.push(loaded);
+  if (entry.ranking_scope && entry.ranking_scope !== "main") continue;
+  candidates.push(entry);
 }
 
 const scopeGroups = new Map();
-for (const loaded of candidates) {
-  const row = loaded.rows[0];
+for (const row of candidates) {
   const scope = [
     row.backend_id, row.dataset_id, row.operator_id, row.dtype,
     row.rhs_columns, row.dense_layout, row.candidate_group,
   ].join("|");
   if (!scopeGroups.has(scope)) scopeGroups.set(scope, []);
-  scopeGroups.get(scope).push(loaded);
+  scopeGroups.get(scope).push(row);
 }
 
 const oldBest = index.submissions.filter((entry) => entry.selection_role === "best" && entry.dataset_id === "suitesparse_all");
@@ -81,7 +79,8 @@ const isCompleteFullDatasetScope = (entries, first) => {
     && [...expectedMatrices].every((matrix) => matrices.has(matrix)));
 };
 
-for (const [scope, entries] of scopeGroups) {
+for (const [scope, scopedEntries] of scopeGroups) {
+  const entries = scopedEntries.map(readEntryRows);
   const first = entries[0].rows[0];
   if (!isCompleteFullDatasetScope(entries, first)) continue;
   const source = sourceByHash.get(entries[0].entry.source_sha256);

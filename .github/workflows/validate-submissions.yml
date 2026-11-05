@@ -1,6 +1,11 @@
 name: Validate submissions
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "KernelPerf/**"
+      - ".github/workflows/validate-submissions.yml"
   pull_request:
     paths:
       - "KernelPerf/submissions/**"

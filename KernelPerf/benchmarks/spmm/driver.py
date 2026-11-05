@@ -10,6 +10,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from kernelperf.artifacts import safe_relative_path, source_tree
+from kernelperf.matrix_limits import csr_index_limit_error
 from kernelperf.benchmark import Benchmark, BenchmarkDriverError, failure_metadata
 from kernelperf.models import (
     BenchmarkResult,
@@ -893,6 +894,9 @@ class SpmmBenchmark(Benchmark):
             *[int(value) for value in driver_config["rhs_columns"]],
         ]
         try:
+            limit_error = csr_index_limit_error(matrix.rows, matrix.cols, matrix.nnz)
+            if limit_error:
+                raise BenchmarkDriverError(self.driver_id, "setup", limit_error)
             return self._run_rhs_cases(
                 backend, job, operator, matrix, kernel, rhs_values
             )

@@ -13,6 +13,7 @@ from uuid import NAMESPACE_URL, uuid5
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from kernelperf.benchmark import failure_metadata
+from kernelperf.matrix_limits import csr_index_limit_error
 from kernelperf.campaign_selection import load_campaign_selection
 from kernelperf.models import BenchmarkResult, CaseStatus, JobRecord, JobStatus, utc_now_iso
 from kernelperf.runtime import create_runtime
@@ -116,7 +117,8 @@ def run_campaign(runtime, args):
     _, all_matrices = runtime.datasets.get(args.dataset_id)
     all_shard_matrices = all_matrices[args.shard_index :: args.shard_count]
     matrices = [matrix for matrix in all_shard_matrices
-                if matrix.local_path and Path(matrix.local_path).is_file()]
+                if csr_index_limit_error(matrix.rows, matrix.cols, matrix.nnz)
+                or (matrix.local_path and Path(matrix.local_path).is_file())]
     missing_count = len(all_shard_matrices) - len(matrices)
     if missing_count:
         print(json.dumps({"status": "partial_dataset", "missing_matrices": missing_count,

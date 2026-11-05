@@ -1,6 +1,11 @@
 name: Validate result CSVs
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "databank/**"
+      - ".github/workflows/validate-results.yml"
   pull_request:
     paths:
       - "databank/result-submissions/**/*.csv"
