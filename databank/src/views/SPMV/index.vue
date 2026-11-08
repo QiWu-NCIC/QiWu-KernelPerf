@@ -51,12 +51,6 @@
       <span v-if="error" class="error-text">{{ error }}</span>
     </section>
 
-    <details v-if="activeExclusions.matrix_ids.length" class="table-summary">
-      <summary>{{ activeExclusions.matrix_ids.length }} FP32 matrices excluded from comparisons on all platforms and methods</summary>
-      <p>{{ activeExclusions.reason }} Raw CSV downloads retain all original records and failure reasons.</p>
-      <ul><li v-for="matrixId in activeExclusions.matrix_ids" :key="matrixId"><code>{{ matrixId }}</code></li></ul>
-    </details>
-
     <section class="protocol-section" aria-labelledby="protocol-title">
       <div class="protocol-heading">
         <div>
@@ -164,7 +158,7 @@
               <td>{{ formatMilliseconds(item.geomeanPreprocessMs) }}</td>
               <td>{{ formatMilliseconds(item.geomeanSolveMs) }}</td>
               <td>{{ formatMilliseconds(item.geomeanEffectiveMs) }}</td>
-              <td>{{ item.passCount }}/{{ item.expectedCaseCount }}<small v-if="item.failedCount">{{ item.failedCount }} failed</small><small v-if="item.missingCount">{{ item.missingCount }} missing results</small><small v-if="item.excludedCount">{{ item.excludedCount }} excluded</small></td>
+              <td>{{ item.passCount }}/{{ item.expectedCaseCount }}<small v-if="item.failedCount">{{ item.failedCount }} failed</small><small v-if="item.missingCount">{{ item.missingCount }} missing results</small></td>
             </tr>
           </tbody>
         </table>
@@ -260,7 +254,7 @@ import JSZip from "jszip";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import OperatorTabs from "../../components/OperatorTabs.vue";
 import { drawContestScatter } from "../../utils/contestCharts.js";
-import { comparisonExclusions, comparisonMatrixCount, isComparisonExcluded } from "../../utils/contestCoverage.js";
+import { comparisonMatrixCount, isComparisonExcluded } from "../../utils/contestCoverage.js";
 import { isPublicSpmvSellRow, sellCWinnerByScope } from "../../utils/sellCSelection.js";
 import { selectContestEntries } from "../../utils/contestData.js";
 import { deriveCusparseCsrBest } from "./cusparseCsrBest.mjs";
@@ -360,7 +354,6 @@ const scopedRows = computed(() => rows.value.filter((row) => {
   if (filters.dataset && row.dataset_id !== filters.dataset) return false;
   return true;
 }));
-const activeExclusions = computed(() => comparisonExclusions(filters.dataset, "spmv", "fp32", datasetSpecs));
 const comparisonRows = computed(() => scopedRows.value.filter((row) => !isComparisonExcluded(row, datasetSpecs)));
 
 // Derive the cuSPARSE CSR per-matrix winner in the browser so the contest
@@ -721,8 +714,6 @@ const ranking = computed(() => {
         const expected = requiredMatrices.get([item.backendId, item.operatorFamily, item.dataset, dtype].join("|"));
         return sum + comparisonMatrixCount(item.dataset, item.operatorFamily, dtype, expected?.size || 0, datasetSpecs);
       }, 0);
-      const excludedCount = dtypes.reduce((sum, dtype) => sum
-        + comparisonExclusions(item.dataset, item.operatorFamily, dtype, datasetSpecs).matrix_ids.length, 0);
       const coverageRatio = expectedCaseCount ? item.passCount / expectedCaseCount : 0;
       const rankEligible = coverageByDtype.every((value) => value >= 0.9) && scores.length === 2;
       return {
@@ -738,7 +729,6 @@ const ranking = computed(() => {
         coverageRatio,
         coverageByDtype,
         expectedCaseCount,
-        excludedCount,
         failedCount: item.failedCount,
         missingCount: Math.max(0, expectedCaseCount - item.caseCount),
         rankEligible,
