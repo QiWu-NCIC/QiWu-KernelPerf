@@ -84,3 +84,21 @@ hash, commit SHA, configuration IDs and pass/fail
 counts. Credentials, temporary fallback profiles and downloaded matrix archives
 stay outside Git. Use a Slurm GPU allocation on platforms whose login node has
 no GPU, and give parallel batches independent SQLite and export paths.
+
+## A100 FP32 cuSPARSE expansion
+
+Use `KernelPerf/config/campaigns/a100_cusparse_expansion.json` with
+`KernelPerf/scripts/run_spmv_campaign.py` on two A100 workers. Use the
+original SuiteSparse expanded-input dataset and CUDA 13.4.1. Provide an
+independent database and export root per shard, and bind each worker and
+`--exclusive-gpu-uuid` to the same physical GPU. The guard discards timings
+that overlap an observed foreign CUDA client; discarded attempts are logged
+and the case is rerun before advancing to the next one.
+
+After both shards finish, run `node scripts/prepare-submission-sources.mjs`
+from `databank/`, then use `scripts/import-a100-cusparse-expansion.py` with the
+two candidate export directories in shard-index order, the new content-addressed
+cuSPARSE `plugin.json` and a report path. The importer verifies complete matrix
+and configuration coverage and updates only the A100 FP32 candidate pool and
+its `cuSPARSE BEST` leaderboard row. The report records the actual winning
+configuration for each matrix. Run `npm run audit:spmv` before publishing.

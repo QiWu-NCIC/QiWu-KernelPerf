@@ -18,6 +18,7 @@ from kernelperf.campaign_selection import load_campaign_selection
 from kernelperf.models import BenchmarkResult, CaseStatus, JobRecord, JobStatus, utc_now_iso
 from kernelperf.runtime import create_runtime
 from kernelperf.submissions import load_submission_artifacts
+from spmv_gpu_guard import ExclusiveGpu, GpuInterference
 
 
 def row_key(row):
@@ -196,6 +197,7 @@ def run_campaign(runtime, args):
         raise ValueError(f"no compatible SpMV submission/operator combinations for {language}")
     deadline = time.monotonic() + args.max_seconds if args.max_seconds else float("inf")
     stop = []
+    gpu_guard = ExclusiveGpu(args.exclusive_gpu_uuid) if args.exclusive_gpu_uuid else None
 
     def request_stop(signum, frame):
         stop.append(signum)
@@ -214,10 +216,24 @@ def run_campaign(runtime, args):
                     persist_checkpoint(runtime, job)
                     print(json.dumps({"status": "checkpointed", "job_id": job.job_id}), flush=True)
                     return 75
-                try:
-                    result = benchmark.run_case(backend, job, operator, matrix, kernel)
-                except Exception as exc:
-                    result = failed_result(backend, benchmark, job, operator, matrix, kernel, exc)
+                for attempt in range(4):
+                    try:
+                        if gpu_guard:
+                            with gpu_guard.measure(lambda: bool(stop) or time.monotonic() >= deadline):
+                                result = benchmark.run_case(backend, job, operator, matrix, kernel)
+                        else:
+                            result = benchmark.run_case(backend, job, operator, matrix, kernel)
+                        break
+                    except GpuInterference as exc:
+                        print(json.dumps({"status": "interference_discarded", "matrix": matrix.matrix_id,
+                                          "method": kernel.name, "dtype": operator.dtype,
+                                          "attempt": attempt + 1, "reason": str(exc)}), flush=True)
+                        if attempt == 3 or stop or time.monotonic() >= deadline:
+                            persist_checkpoint(runtime, job)
+                            return 75
+                    except Exception as exc:
+                        result = failed_result(backend, benchmark, job, operator, matrix, kernel, exc)
+                        break
                 results = result if isinstance(result, list) else [result]
                 for item in results:
                     runtime.db.insert_result(item)
@@ -254,6 +270,7 @@ def main():
     parser.add_argument("--shard-index", type=int, default=0)
     parser.add_argument("--shard-count", type=int, default=1)
     parser.add_argument("--retry-failures", action="store_true")
+    parser.add_argument("--exclusive-gpu-uuid", help="monitor a physical NVIDIA GPU and discard cases with other clients")
     parser.add_argument("--adopt-fingerprint", action="store_true",
                         help="adopt the current source and dataset fingerprint for this named campaign")
     args = parser.parse_args()

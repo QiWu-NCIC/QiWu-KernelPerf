@@ -266,7 +266,7 @@ extern "C" QiwuSpmvStorage* qiwu_spmv_preprocess(
         storage->beta = beta;
         storage->workspace_size = bytes;
         if (bytes) qiwu_spmv_check_cuda(cudaMalloc(&storage->workspace, bytes), "cuSPARSE workspace allocation");
-#if defined(QIWU_BACKEND_HIP) || CUDART_VERSION >= 12040
+#if !defined(KERNELPERF_CUSPARSE_SKIP_PREPROCESS) && (defined(QIWU_BACKEND_HIP) || CUDART_VERSION >= 12040)
         check(cusparseSpMV_preprocess(storage->handle, CUSPARSE_OPERATION_NON_TRANSPOSE,
             &storage->alpha, storage->matrix, storage->x, &storage->beta, storage->y,
             value_type, KERNELPERF_CUSPARSE_ALGORITHM, storage->workspace), "cusparseSpMV_preprocess");
