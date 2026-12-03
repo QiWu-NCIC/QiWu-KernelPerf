@@ -33,22 +33,10 @@ const required = new Set([
     ["default", "alg1"].map((algorithm) => `sell-c${c}-${algorithm}`)),
   "sell-nrows-default", "sell-nrows-alg1",
 ]);
-const expansion = JSON.parse(fs.readFileSync(path.join(repositoryRoot,
-  "KernelPerf", "config", "campaigns", "a100_cusparse_expansion.json"), "utf8"));
-const expansionIds = new Set(expansion.backends["A100-SXM4-80GB"].spmv[0].configuration_ids);
 const canonicalBackend = (value) => /ict-a100/i.test(String(value || ""))
   ? "A100-SXM4-80GB" : value;
 const datasetOf = (value) => String(value || "unknown");
 const operatorOf = (value) => String(value || "spmv").split(".")[0] || "spmv";
-const isExpansionScope = (entry) => entry.backend_id === "A100-SXM4-80GB"
-  && ["suitesparse_all", "suitesparse_sample_100"].includes(entry.dataset_id) && entry.dtype === "fp32"
-  && entry.operator_id === "spmv.csr.fp32";
-const publishedExpansion = new Set((manifest.submissions || []).filter((entry) =>
-  entry.method_id === "cusparse-best" && isExpansionScope(entry)
-  && String(entry.selected_from || "").split(",").some((id) => expansionIds.has(id)))
-  .map((entry) => entry.dataset_id));
-const requiredForEntry = (entry) => (isExpansionScope(entry) && publishedExpansion.has(entry.dataset_id))
-  ? new Set([...required, ...expansionIds]) : required;
 const publicRoot = root;
 const safeRelativePath = (value) => {
   const text = String(value || "");
@@ -207,7 +195,7 @@ const candidatePaths = new Set();
 for (const entry of candidateManifest.submissions || []) {
   const file = path.join(publicRoot, entry.path.replaceAll("/", path.sep));
   candidatePaths.add(path.resolve(file));
-  if (entry.candidate_group !== "cusparse" || !requiredForEntry(entry).has(entry.configuration_id)) continue;
+  if (entry.candidate_group !== "cusparse" || !required.has(entry.configuration_id)) continue;
   if (!fs.existsSync(file)) { failures.push(`missing candidate CSV: ${entry.path}`); continue; }
   const { headers, rows } = readCsv(file);
   const schemaIndex = headers.indexOf("schema_version");
@@ -347,20 +335,18 @@ for (const entry of candidateManifest.submissions || []) {
   observedCandidateScopes.get(key).add(entry.configuration_id);
 }
 for (const [key, configurations] of observedCandidateScopes) {
-  const [operator, backend, dataset, dtype] = key.split("|");
-  const expected = requiredForEntry({ backend_id: backend, dataset_id: dataset, dtype,
-    operator_id: `${operator}.csr.${dtype}` });
-  if ([...configurations].some((value) => !expected.has(value))) {
+  if ([...configurations].some((value) => !required.has(value))) {
     failures.push(`unknown candidate configuration: ${key}`);
   }
+  const [operator, backend, dataset, dtype] = key.split("|");
   const publishesBest = (manifest.submissions || []).some((entry) =>
     entry.method_id === "cusparse-best" && operatorOf(entry.operator_id) === operator
       && canonicalBackend(entry.backend_id) === backend && datasetOf(entry.dataset_id) === dataset
       && entry.dtype === dtype,
   );
-  if (publishesBest && (expected.size !== configurations.size
-      || [...expected].some((value) => !configurations.has(value)))) {
-    failures.push(`BEST uses incomplete candidate scope: ${key} (${configurations.size}/${expected.size})`);
+  if (publishesBest && (required.size !== configurations.size
+      || [...required].some((value) => !configurations.has(value)))) {
+    failures.push(`BEST uses incomplete candidate scope: ${key} (${configurations.size}/${required.size})`);
   }
 }
 for (const file of walkCsv(path.join(publicRoot, "data", "results", "spmv"))) {
