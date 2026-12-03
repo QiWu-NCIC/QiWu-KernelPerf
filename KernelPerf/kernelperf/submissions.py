@@ -227,6 +227,16 @@ def load_submission_artifacts(
             configuration_id = str(configuration.get("configuration_id", "")).strip()
             if requested and configuration_id not in requested:
                 continue
+            languages = configuration.get("languages")
+            if languages is not None:
+                if not isinstance(languages, list) or not languages or not all(
+                    item in ("cuda", "hip", "cpp", "ptx") for item in languages
+                ):
+                    raise ValueError(f"invalid configuration languages: {configuration_id}")
+                if selected_language not in languages:
+                    if configuration_id in requested:
+                        raise ValueError(f"configuration {configuration_id} does not support {selected_language}")
+                    continue
             configuration_entry = str(configuration.get("entry_source", "")).strip()
             if not configuration_id or configuration_entry not in paths:
                 raise ValueError(f"invalid configuration: {configuration}")

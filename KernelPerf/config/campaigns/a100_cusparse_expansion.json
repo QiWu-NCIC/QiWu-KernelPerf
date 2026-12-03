@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "dataset_id": "suitesparse_all",
+  "backends": {
+    "A100-SXM4-80GB": {
+      "spmv": [
+        {
+          "submission": "submissions/spmv/cusparse",
+          "configuration_ids": [
+            "sell-c256-default",
+            "sell-c256-alg1",
+            "sell-c512-default",
+            "sell-c512-alg1",
+            "bsr-b4-row",
+            "bsr-b4-column",
+            "bsr-b8-row",
+            "bsr-b8-column",
+            "bsr-b16-row",
+            "bsr-b16-column"
+          ]
+        }
+      ]
+    }
+  }
+}

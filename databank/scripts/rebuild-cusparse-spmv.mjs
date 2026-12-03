@@ -231,6 +231,9 @@ export function rebuildCusparseCampaign({ inputRoot, backend, dataset, publicRoo
   const publicIndex = readIndex(publicIndexPath);
   const inScope = (entry) => entry.backend_id === backend && entry.dataset_id === dataset
     && entry.candidate_group === "cusparse" && entry.operator_id?.startsWith("spmv.");
+  if (candidateIndex.submissions.some((entry) => inScope(entry) && !configurations.includes(entry.configuration_id))) {
+    throw new Error("The 27-configuration rebuild cannot overwrite an expanded cuSPARSE scope.");
+  }
   const sourceEntry = [...publicIndex.submissions, ...candidateIndex.submissions]
     .find((entry) => entry.backend_id === backend && entry.candidate_group === "cusparse"
       && entry.source_sha256 && entry.source_manifest);
