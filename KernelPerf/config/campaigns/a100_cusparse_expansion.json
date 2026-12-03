@@ -8,13 +8,9 @@
           "submission": "submissions/spmv/cusparse",
           "configuration_ids": [
             "sell-c256-default",
-            "sell-c256-default-no-preprocess",
             "sell-c256-alg1",
-            "sell-c256-alg1-no-preprocess",
             "sell-c512-default",
-            "sell-c512-default-no-preprocess",
             "sell-c512-alg1",
-            "sell-c512-alg1-no-preprocess",
             "bsr-b4-row",
             "bsr-b4-column",
             "bsr-b8-row",

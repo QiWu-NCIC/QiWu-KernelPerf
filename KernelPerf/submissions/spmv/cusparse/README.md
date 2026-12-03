@@ -17,7 +17,7 @@ Supported entries:
 - `csc_default.cu`, `csc_alg1.cu`, `csc_alg2.cu`
 - `sell_c{1,2,4,8,16,32,64,128}_{default,alg1}.cu`
 - `sell_nrows_default.cu`, `sell_nrows_alg1.cu`
-- CUDA-only: `sell_c{256,512}_{default,alg1}.cu`, with optional `_no_preprocess` entries
+- CUDA-only: `sell_c{256,512}_{default,alg1}.cu`
 - CUDA-only: `bsr_b{4,8,16}_{row,column}.cu`
 
 The `sell_nrows` entries intentionally use cuSPARSE Sliced-ELL with
@@ -85,7 +85,7 @@ passing `solve_ms` independently for every matrix.
 For the A100 expansion select `config/campaigns/a100_cusparse_expansion.json`
 in `scripts/run_spmv_campaign.py`. Run two disjoint shards with the original
 `suitesparse_all` manifest and independent databases. The added SELL entries
-measure both states of the optional cuSPARSE preprocessing call. BSR uses
+call `cusparseSpMV_preprocess` outside solve timing. BSR uses
 legacy `bsrmv`, which has no corresponding preprocessing call. CSR-to-BSR
 conversion stays outside solve timing; rectangular or unaligned vector copies
 required by the plugin contract are inside solve timing. Oversized BSR storage
