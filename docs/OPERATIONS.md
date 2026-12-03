@@ -101,4 +101,22 @@ two candidate export directories in shard-index order, the new content-addressed
 cuSPARSE `plugin.json` and a report path. The importer verifies complete matrix
 and configuration coverage and updates only the A100 FP32 candidate pool and
 its `cuSPARSE BEST` leaderboard row. The report records the actual winning
-configuration for each matrix. Run `npm run audit:spmv` before publishing.
+configuration for each matrix.
+
+Run `python scripts/publish-a100-cusparse-spmv.py` from `databank/` to publish
+all measured BSR configurations and the single SELL configuration with the
+highest solve-only FP32/FP64 efficiency geometric mean in each A100 dataset.
+SELL must meet the leaderboard's 90% passing coverage in both precisions.
+Other SELL configurations remain in the candidate pool and in the per-matrix
+BEST selection. BSR has measurements only in FP32, so its entries are visible
+without an aggregate FP32/FP64 rank. The publisher replaces the A100 sample100
+cuSPARSE catalog by matching matrix IDs to the full CUDA 13.4.1 sweep, keeping
+the measured timings and failures. The new configurations are available in
+FP32 only; FP64 retains its existing CUDA 13.4.1 configuration set.
+
+Existing measurements referencing the previous cuSPARSE source hash still
+resolve to the exact package generated from commit `6c6c3532`. That package
+is retained alongside the current package generated from the submission.
+
+Run `npm run audit:all` and `python scripts/publish-a100-cusparse-spmv.py --check`
+before committing the CSV files and their indexes together.

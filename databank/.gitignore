@@ -4,6 +4,8 @@ runtime/
 public/source/
 !public/source/
 public/source/*
+!public/source/6d69b62af810b871439bd8ad7745f7032e2025c477f6dd1b60e36a0d3280cec2/
+!public/source/6d69b62af810b871439bd8ad7745f7032e2025c477f6dd1b60e36a0d3280cec2/**
 !public/source/spmm/
 public/source/spmm/*
 !public/source/spmm/4606753f5c3cdad61865c7431dec81376400e414722a6af8fa8969277c92fc67/

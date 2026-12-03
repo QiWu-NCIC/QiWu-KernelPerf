@@ -10,12 +10,15 @@ on:
     paths:
       - "databank/result-submissions/**/*.csv"
       - "databank/public/data/**"
-      - "databank/public/source/spmm/**"
+      - "databank/public/source/**"
       - "databank/scripts/add-spmm-result.mjs"
       - "databank/scripts/audit-spmm-data.mjs"
       - "databank/scripts/spmm-data.mjs"
       - "databank/scripts/add-spmv-result.mjs"
+      - "databank/scripts/audit-spmv-data.mjs"
       - "databank/scripts/check-result-submissions.mjs"
+      - "databank/scripts/import-a100-cusparse-expansion.py"
+      - "databank/scripts/publish-a100-cusparse-spmv.py"
       - "databank/package.json"
       - "databank/package-lock.json"
       - ".github/workflows/validate-results.yml"
@@ -42,6 +45,8 @@ jobs:
       - name: Audit the published catalog
         working-directory: databank
         run: npm run audit:all
+      - name: Verify the A100 cuSPARSE publication and sample100 projection
+        run: python3 databank/scripts/publish-a100-cusparse-spmv.py --check
       - name: Test leaderboard coverage
         working-directory: databank
         run: npm test

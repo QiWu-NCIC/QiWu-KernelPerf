@@ -41,12 +41,13 @@ const canonicalBackend = (value) => /ict-a100/i.test(String(value || ""))
 const datasetOf = (value) => String(value || "unknown");
 const operatorOf = (value) => String(value || "spmv").split(".")[0] || "spmv";
 const isExpansionScope = (entry) => entry.backend_id === "A100-SXM4-80GB"
-  && entry.dataset_id === "suitesparse_all" && entry.dtype === "fp32"
+  && ["suitesparse_all", "suitesparse_sample_100"].includes(entry.dataset_id) && entry.dtype === "fp32"
   && entry.operator_id === "spmv.csr.fp32";
-const publishedExpansion = (manifest.submissions || []).some((entry) =>
+const publishedExpansion = new Set((manifest.submissions || []).filter((entry) =>
   entry.method_id === "cusparse-best" && isExpansionScope(entry)
-  && String(entry.selected_from || "").split(",").some((id) => expansionIds.has(id)));
-const requiredForEntry = (entry) => (publishedExpansion && isExpansionScope(entry))
+  && String(entry.selected_from || "").split(",").some((id) => expansionIds.has(id)))
+  .map((entry) => entry.dataset_id));
+const requiredForEntry = (entry) => (isExpansionScope(entry) && publishedExpansion.has(entry.dataset_id))
   ? new Set([...required, ...expansionIds]) : required;
 const publicRoot = root;
 const safeRelativePath = (value) => {
