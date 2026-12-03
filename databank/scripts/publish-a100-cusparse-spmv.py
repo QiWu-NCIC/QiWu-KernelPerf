@@ -2,18 +2,52 @@
 
 import argparse
 from collections import defaultdict
+import csv
 from hashlib import sha256
+import io
 import json
 import math
 from pathlib import Path
-from runpy import run_path
 
 
-helpers = run_path(str(Path(__file__).with_name('import-a100-cusparse-expansion.py')))
-load, read, as_csv, record = (helpers[name] for name in ('load', 'read', 'as_csv', 'record'))
-ROOT, BACKEND, FULL, PREFIX = (helpers[name] for name in ('ROOT', 'BACKEND', 'DATASET', 'METHOD_PREFIX'))
+ROOT = Path(__file__).resolve().parents[2]
+BACKEND = 'A100-SXM4-80GB'
+FULL = 'suitesparse_all'
+PREFIX = 'cuSPARSE-CUDA-13.4.1-'
 SAMPLE = 'suitesparse_sample_100'
 DTYPES = ('fp32', 'fp64')
+
+
+def load(path):
+    return json.loads(path.read_text(encoding='utf-8-sig'))
+
+
+def read(path):
+    with path.open(newline='', encoding='utf-8-sig') as file:
+        reader = csv.DictReader(file)
+        return reader.fieldnames, list(reader)
+
+
+def as_csv(header, rows):
+    stream = io.StringIO(newline='')
+    writer = csv.DictWriter(stream, fieldnames=header, lineterminator='\n')
+    writer.writeheader()
+    writer.writerows(rows)
+    return stream.getvalue().encode('utf-8')
+
+
+def record(rows, path, text, source):
+    first = rows[0]
+    entry = {key: first[key] for key in (
+        'submission_id', 'method_id', 'method_name', 'configuration_id', 'candidate_group',
+        'selection_role', 'selected_from', 'base_format', 'operator_id', 'dtype',
+        'backend_id', 'hardware', 'dataset_id', 'source_kind',
+    )}
+    passed = sum(row['status'] == 'pass' for row in rows)
+    return {**entry, 'path': path, 'peak_gflops': float(first['peak_gflops']),
+            'created_at': max(row['timestamp'] for row in rows), **source,
+            'csv_sha256': sha256(text).hexdigest(), 'total': len(rows), 'passed': passed,
+            'failed': len(rows) - passed}
 
 
 def scoped(entry, dataset):
@@ -32,6 +66,17 @@ def indexed(entries, dataset):
                 raise ValueError(f'{dataset}: duplicate entry {key}')
             result[key] = entry
     return result
+
+
+def replace_entries(entries, in_scope, replacements):
+    pending = {entry['path']: entry for entry in replacements}
+    result = []
+    for entry in entries:
+        if not in_scope(entry):
+            result.append(entry)
+        elif entry['path'] in pending:
+            result.append(pending.pop(entry['path']))
+    return result + [pending[path] for path in sorted(pending)]
 
 
 def gm(numbers):
@@ -142,6 +187,8 @@ def publish(root, check):
                 continue
             old = old_public[dataset].get(key)
             if (dataset == FULL and old and old['method_id'] == item[0]['method_id']):
+                if (public / old['path']).read_bytes() != (public / item[0]['path']).read_bytes():
+                    raise ValueError(f"public full result differs from its candidate: {old['path']}")
                 published.append(old)
             else:
                 published.append(export(item, dataset, 'results'))
@@ -154,10 +201,8 @@ def publish(root, check):
     sample_pool = [export(item, SAMPLE, 'candidate-pool') for item in sample.values()]
     removed = {entry['path'] for entry in leaderboard if in_scope(entry)} | {
         entry['path'] for entry in pool if scoped(entry, SAMPLE)}
-    catalogs['public']['submissions'] = sorted([entry for entry in leaderboard if not in_scope(entry)]
-                                                + published, key=lambda entry: entry['path'])
-    catalogs['pool']['submissions'] = sorted([entry for entry in pool if not scoped(entry, SAMPLE)]
-                                              + sample_pool, key=lambda entry: entry['path'])
+    catalogs['public']['submissions'] = replace_entries(leaderboard, in_scope, published)
+    catalogs['pool']['submissions'] = replace_entries(pool, lambda entry: scoped(entry, SAMPLE), sample_pool)
     referenced = {entry['path'] for catalog in catalogs.values() for entry in catalog['submissions']}
     for kind, catalog in catalogs.items():
         updates[paths[kind]] = (json.dumps(catalog, indent=2, ensure_ascii=False) + '\n').encode()
