@@ -145,7 +145,7 @@ alphasparseStatus_t flat_on_stream(
     const int32_t rows = static_cast<int32_t>(storage->rows);
     const int32_t nnz = static_cast<int32_t>(storage->nnz);
     const int32_t blocks = ceildivT(nnz, nnz_per_block);
-    const int32_t partition_blocks = ceildivT(blocks + rows, block_size);
+    const int32_t partition_blocks = ceildivT(blocks + rows + 1, block_size);
     auto* partition = static_cast<int32_t*>(storage->workspace);
     hipLaunchKernelGGL(
         HIP_KERNEL_NAME(balanced_partition_row_by_nnz_flat_and_scale_y<int32_t, T, T>),

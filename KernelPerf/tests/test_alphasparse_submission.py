@@ -92,6 +92,49 @@ def test_alphasparse_flat_handles_rows_crossing_aligned_nnz_boundaries():
         assert "% nnz_per_block" not in source
 
 
+def test_alphasparse_prepass_grid_covers_final_output_scaling_thread():
+    root = Path("submissions/spmv/alphasparse")
+    upstream = root / "upstream"
+    prepass_sources = (
+        upstream / "cuda/kernel/level2/alphasparse_spmv_csr_flat.h",
+        upstream / "hip/kernel/level2/alphasparse_spmv_csr_flat.h",
+        upstream / "hip/kernel/level2/alphasparse_spmv_csr_acc.h",
+    )
+    for path in prepass_sources:
+        source = path.read_text(encoding="utf-8")
+        assert "ceildivT<T>(nwarps + m + 1, BLOCK_SIZE)" in source
+
+    adapter = (root / "adapter.cu").read_text(encoding="utf-8")
+    assert "ceildivT(blocks + rows + 1, block_size)" in adapter
+
+
+def test_alphasparse_prepass_grid_regression_at_exact_block_boundary():
+    # The prepass writes nwarps + 1 partition entries and scales m output
+    # rows. Its inclusive gid range therefore needs nwarps + m + 1 threads.
+    # This case makes the old expression exactly one thread short.
+    rows = 511
+    nwarps = 1
+    block_size = 512
+    old_threads = nwarps + rows
+    required_threads = nwarps + rows + 1
+
+    assert old_threads == block_size
+    assert (old_threads + block_size - 1) // block_size == 1
+    assert (required_threads + block_size - 1) // block_size == 2
+
+
+def test_spmv_validates_the_output_from_the_timed_call_sequence():
+    source = Path("benchmarks/spmv/template.cu").read_text(encoding="utf-8")
+    timed_stop = source.index('"record solve stop"')
+    validate_stage = source.index('stage = "validate";')
+    output_copy = source.index('"copy timed output for validation"')
+
+    assert timed_stop < validate_stage < output_copy
+    assert "reset y sentinel" not in source
+    assert "context.reset_output = true" not in source
+    assert source.index("for (int iteration = 0; iteration < iterations; ++iteration)") < validate_stage
+
+
 def test_alphasparse_merge_guards_segment_end_and_terminal_output_row():
     root = Path("submissions/spmv/alphasparse/upstream")
     for backend in ("cuda", "hip"):

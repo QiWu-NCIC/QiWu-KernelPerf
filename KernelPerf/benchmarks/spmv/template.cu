@@ -574,27 +574,20 @@ int main() {
         );
 #endif
 
+        // Validate the output produced by the timed call sequence itself.
+        // An extra reset and solve here could hide stateful kernels that leave
+        // stale values in y across warmup or measured iterations.
         stage = "validate";
-        qiwu_spmv_check_cuda(
-            cudaMemcpyAsync(
-                device_y.get(), sentinel.data(), device_y.bytes(), cudaMemcpyHostToDevice, stream
-            ),
-            "reset y sentinel"
-        );
-        context.reset_output = true;
-        qiwu_spmv_solve(storage, &context, stream);
-        context.reset_output = false;
-        qiwu_spmv_check_cuda(cudaGetLastError(), "validation launch");
         std::vector<QiwuSpmvScalar> actual(static_cast<size_t>(matrix.rows));
         qiwu_spmv_check_cuda(
             cudaMemcpyAsync(
                 actual.data(), device_y.get(), device_y.bytes(), cudaMemcpyDeviceToHost, stream
             ),
-            "copy validation y"
+            "copy timed output for validation"
         );
         qiwu_spmv_check_cuda(
             cudaStreamSynchronize(stream),
-            "validation synchronize"
+            "timed output validation synchronize"
         );
 
         long double max_absolute_error = 0;
