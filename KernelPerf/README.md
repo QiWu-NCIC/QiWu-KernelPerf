@@ -30,8 +30,10 @@ dataset profiles belong in the ignored `config/private/` directory.
 SpMV uses 5 untimed warmups and 20 timed solves per matrix and dtype. Standard
 solve timing uses one CUDA Event interval around the complete repeat loop;
 preprocessing is measured separately with a host clock through stream
-synchronization. Correctness is checked by a separate solve against the CPU
-CSR reference. For row `i`, with `n_i` nonzeros, `s_i =
+synchronization. Correctness checks the output left by the warmup and timed
+solve sequence against the CPU CSR reference, so stateful output-buffer errors
+cannot be hidden by an extra validation solve. For row `i`, with `n_i`
+nonzeros, `s_i =
 sum_j(abs(a_ij*x_j))` and `u = eps(storage_type)/2`, the dynamic pass bound is
 `abs(y-y_ref)/s_i <= 4*n_i*u`; the tested storage types are `float` (FP32) and
 `double` (FP64). Both dtypes use a host `long double` accumulator; products are
