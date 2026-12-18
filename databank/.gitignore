@@ -4,6 +4,8 @@ runtime/
 public/source/
 !public/source/
 public/source/*
+!public/source/4184403d81bb62f1a6f047402e0440d18185b84462618cdd3f7aaa9d07cd6815/
+!public/source/4184403d81bb62f1a6f047402e0440d18185b84462618cdd3f7aaa9d07cd6815/**
 !public/source/6d69b62af810b871439bd8ad7745f7032e2025c477f6dd1b60e36a0d3280cec2/
 !public/source/6d69b62af810b871439bd8ad7745f7032e2025c477f6dd1b60e36a0d3280cec2/**
 !public/source/692637ae0a230b04c23b78c222b9aa42493d05a511f2f913e6dcae0f3d83125a/
