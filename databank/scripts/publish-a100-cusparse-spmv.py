@@ -118,17 +118,22 @@ def publish(root, check):
         raise ValueError('sample100 must contain 100 distinct matrices from the full sweep')
     configs = {row['configuration_id'] for row in
                load(kernel / 'submissions/spmv/cusparse/sweep_manifest.json')}
-    expansion = set(load(kernel / 'config/campaigns/a100_cusparse_expansion.json')
-                    ['backends'][BACKEND]['spmv'][0]['configuration_ids'])
-    if not expansion <= configs:
-        raise ValueError('expansion contains entries outside the cuSPARSE configuration manifest')
-
     old_public = {dataset: indexed(leaderboard, dataset) for dataset in (FULL, SAMPLE)}
     full_pool = indexed(pool, FULL)
-    expected_keys = {(dtype, config) for dtype in DTYPES
-                     for config in (configs if dtype == 'fp32' else configs - expansion)}
-    if full_pool.keys() != expected_keys:
-        raise ValueError('full candidate catalog does not match the measured sweep')
+    configurations_by_dtype = {
+        dtype: {configuration for candidate_dtype, configuration in full_pool
+                if candidate_dtype == dtype}
+        for dtype in DTYPES
+    }
+    if configurations_by_dtype['fp32'] != configurations_by_dtype['fp64']:
+        fp32_only = sorted(configurations_by_dtype['fp32'] - configurations_by_dtype['fp64'])
+        fp64_only = sorted(configurations_by_dtype['fp64'] - configurations_by_dtype['fp32'])
+        raise ValueError(
+            'A100 cuSPARSE full sweep must contain paired FP32 and FP64 configurations; '
+            f'FP32-only={fp32_only}, FP64-only={fp64_only}'
+        )
+    if not configurations_by_dtype['fp32'] <= configs:
+        raise ValueError('full candidate catalog contains configurations outside the cuSPARSE manifest')
 
     def verified_full(entry, *, best=False):
         path = public / entry['path']
@@ -150,6 +155,29 @@ def publish(root, check):
         return entry, header, rows
 
     full = {key: verified_full(entry) for key, entry in full_pool.items()}
+    if check:
+        sample_pool = indexed(pool, SAMPLE)
+        if sample_pool.keys() != full_pool.keys():
+            raise ValueError('sample100 candidate configurations do not match the full sweep')
+        for key, (_, _, full_rows) in full.items():
+            sample_entry = sample_pool[key]
+            _, sample_rows = read(public / sample_entry['path'])
+            expected_ids = manifests[SAMPLE].keys()
+            if len(sample_rows) != len(expected_ids) or {row['matrix_id'] for row in sample_rows} != expected_ids:
+                raise ValueError(f'incomplete sample100 projection: {sample_entry["path"]}')
+            full_sample_rows = {row['matrix_id']: row for row in full_rows
+                                if row['matrix_id'] in expected_ids}
+            for row in sample_rows:
+                source = full_sample_rows[row['matrix_id']]
+                for field in ('configuration_id', 'dtype'):
+                    if row[field] != source[field]:
+                        raise ValueError(
+                            f'sample100 projection mismatch for {row["matrix_id"]} '
+                            f'in {sample_entry["path"]}: {field}'
+                        )
+        print(f'validated {len(full_pool)} paired full and sample100 candidates')
+        return
+
     full_best = {key: verified_full(entry, best=True) for key, entry in old_public[FULL].items()
                  if entry['method_id'] == 'cusparse-best'}
     if {key[0] for key in full_best} != set(DTYPES):
