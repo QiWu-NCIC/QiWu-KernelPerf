@@ -1,0 +1,31 @@
+{
+  "source_tree": "upstream/",
+  "repository": "https://github.com/yjkyjkyjk/Library",
+  "commit": "248af573c867cf4c7e05d40c611c7c34ebac4715",
+  "upstream_repository": "https://github.com/AlphaSparse/Library",
+  "pull_request": "https://github.com/AlphaSparse/Library/pull/31",
+  "base_commit": "39734b2d458a9a38059cd72795f3e64a8400e6f5",
+  "license": "not-declared-by-upstream",
+  "source_dispatch": "cuda/kernel/level2/alphasparse_spmv.cu",
+  "algorithms": {
+    "scalar": "alphasparse_spmv_csr_scalar.h",
+    "vector": "alphasparse_spmv_csr_vector.h",
+    "adaptive": "alphasparse_spmv_csr_adaptive.h",
+    "merge": "alphasparse_spmv_csr_merge_ginkgo.h",
+    "line-enhance": "alphasparse_spmv_csr_line_enhance.h",
+    "flat1": "alphasparse_spmv_csr_flat.h (UNROLL=1)",
+    "flat4": "alphasparse_spmv_csr_flat.h (UNROLL=4)",
+    "flat8": "alphasparse_spmv_csr_flat.h (UNROLL=8)"
+  },
+  "backend": "official-cuda-kernels-via-adapter",
+  "upstream_patches": [
+    "include/alphasparse/handle.h: move the UTF-8 trailing comment above the typedef so nvcc preserves the opening brace",
+    "cuda/kernel/level2/alphasparse_spmv_csr_merge_ginkgo.h and alphasparse_spmv_csr_flat.h: route hard-coded default-stream launches through handle->stream",
+    "cuda/hip/kernel/level2/alphasparse_spmv_csr_flat.h: detect rows crossing an NNZ partition by comparing both CSR row bounds with the actual partition end",
+    "cuda/hip/kernel/level2/alphasparse_spmv_csr_merge_ginkgo.h: bound each merge item loop by its NNZ segment, guard shared row-pointer access at segment end, and prevent terminal row writes past y[num_rows - 1]",
+    "cuda/hip/kernel/level2/qiwu_atomic_add.h: replace float atomicAdd with a CAS loop so subnormal contributions are not flushed to zero",
+    "AlphaSparse/Library#31: cache row offsets, keep speculative loads within each analysed row block, use FMA accumulation, and skip reading y when beta is zero"
+  ],
+  "integration_note": "The adapter uses the upstream row-block analysis and launch geometry. Adaptive preprocessing is outside solve-only timing; all kernels run on the caller stream.",
+  "index_type": "int32"
+}
